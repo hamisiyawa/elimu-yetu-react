@@ -86,6 +86,19 @@ const Sidebar = forwardRef(function Sidebar({ collapsed, isMobile, onClose }, re
           </li>
         )}
 
+        {user?.role === "teacher" && (
+          <li>
+            <NavLink
+              to="/dashboard/earnings"
+              className="sidebar-link"
+              onClick={isMobile ? onClose : undefined}
+            >
+              <i className="bi bi-cash-stack"></i>
+              {(isMobile || !collapsed) && <span> Earnings</span>}
+            </NavLink>
+          </li>
+        )}
+
         {user?.role === "admin" && (
           <li>
             <NavLink

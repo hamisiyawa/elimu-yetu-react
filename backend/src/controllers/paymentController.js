@@ -1,6 +1,7 @@
 const Material = require("../models/Material");
 const Purchase = require("../models/Purchase");
 const { splitAmount } = require("../config/paymentConfig");
+const WithdrawalRequest = require("../models/WithdrawalRequest");
 const {
   getAccessToken,
   generateTimestamp,
@@ -178,4 +179,152 @@ const getPaymentStatus = async (req, res, next) => {
   }
 };
 
-module.exports = { initiatePayment, getPaymentStatus, mpesaCallback };
+// ─────────────────────────────────────────────────────────────
+// @route   POST /api/payments/withdraw
+// @desc    Submit a withdrawal request — admin processes it
+//          manually for now (no automated M-Pesa B2C payout yet).
+// @access  Private — teacher only
+// ─────────────────────────────────────────────────────────────
+const requestWithdrawal = async (req, res, next) => {
+  try {
+    const { amount, method } = req.body;
+
+    if (!amount || amount < 50) {
+      res.status(400);
+      throw new Error("Minimum withdrawal amount is KES 50");
+    }
+
+    if (!["mpesa", "other"].includes(method)) {
+      res.status(400);
+      throw new Error("Please select a valid withdrawal method");
+    }
+
+    // Recompute available balance server-side — never trust a
+    // client-sent balance figure for something involving real money
+    const completedPurchases = await Purchase.find({ status: "completed" })
+      .populate({ path: "material", match: { uploadedBy: req.user._id }, select: "_id" });
+    const myPurchases = completedPurchases.filter((p) => p.material);
+    const totalEarnings = myPurchases.reduce((sum, p) => sum + p.teacherEarning, 0);
+
+    const priorWithdrawals = await WithdrawalRequest.find({
+      teacher: req.user._id,
+      status: { $in: ["pending", "completed"] },
+    });
+    const totalWithdrawn = priorWithdrawals.reduce((sum, w) => sum + w.amount, 0);
+    const availableBalance = Math.max(0, totalEarnings - totalWithdrawn);
+
+    if (amount > availableBalance) {
+      res.status(400);
+      throw new Error(`You can only withdraw up to KES ${availableBalance.toLocaleString()}`);
+    }
+
+    const request = await WithdrawalRequest.create({
+      teacher: req.user._id,
+      amount,
+      method,
+      payoutPhone: method === "mpesa" ? req.user.phone : null,
+    });
+
+    res.status(201).json({
+      message: "Withdrawal request submitted — funds will be sent within 24 hours",
+      request,
+    });
+
+  } catch (error) {
+    next(error);
+  }
+};
+
+// ─────────────────────────────────────────────────────────────
+// @route   GET /api/payments/my-earnings
+// @desc    Aggregate the logged-in teacher's earnings — total,
+//          per-material breakdown, a transaction list, and a
+//          real 7-day trend (used for the dashboard sparklines).
+// @access  Private — teacher only
+// ─────────────────────────────────────────────────────────────
+const getMyEarnings = async (req, res, next) => {
+  try {
+    const completedPurchases = await Purchase.find({ status: "completed" })
+      .populate({
+        path: "material",
+        match: { uploadedBy: req.user._id },
+        select: "title",
+      })
+      .populate("buyer", "name")
+      .sort({ createdAt: -1 });
+
+    const myPurchases = completedPurchases.filter((p) => p.material);
+
+    const totalEarnings = myPurchases.reduce((sum, p) => sum + p.teacherEarning, 0);
+        // Available balance = lifetime earnings minus anything already
+    // requested (pending or completed) — prevents withdrawing the
+    // same money twice while a request is still being processed
+    const priorWithdrawals = await WithdrawalRequest.find({
+      teacher: req.user._id,
+      status: { $in: ["pending", "completed"] },
+    });
+    const totalWithdrawn = priorWithdrawals.reduce((sum, w) => sum + w.amount, 0);
+    const availableBalance = Math.max(0, totalEarnings - totalWithdrawn);
+    const totalSales     = myPurchases.length;
+
+    // ── Per-material breakdown ──────────────────────────────────
+    const byMaterial = {};
+    for (const p of myPurchases) {
+      const id = p.material._id.toString();
+      if (!byMaterial[id]) {
+        byMaterial[id] = { materialId: id, title: p.material.title, sales: 0, earnings: 0 };
+      }
+      byMaterial[id].sales    += 1;
+      byMaterial[id].earnings += p.teacherEarning;
+    }
+
+    // ── 14-day buckets — last 7 days + the 7 before that, so we
+    // can show a real sparkline AND a genuine week-over-week % ──
+    const now = new Date();
+    const earningsBuckets = Array(14).fill(0);
+    const salesBuckets    = Array(14).fill(0);
+
+    for (const p of myPurchases) {
+      const daysAgo = Math.floor((now - new Date(p.createdAt)) / (1000 * 60 * 60 * 24));
+      if (daysAgo >= 0 && daysAgo < 14) {
+        earningsBuckets[13 - daysAgo] += p.teacherEarning;
+        salesBuckets[13 - daysAgo]    += 1;
+      }
+    }
+
+    const last7DaysEarnings = earningsBuckets.slice(7, 14);
+    const prev7DaysEarnings = earningsBuckets.slice(0, 7);
+    const last7DaysSales    = salesBuckets.slice(7, 14);
+
+    const sumEarnings7 = last7DaysEarnings.reduce((a, b) => a + b, 0);
+    const prevEarnings7 = prev7DaysEarnings.reduce((a, b) => a + b, 0);
+
+    const earningsChangePercent = prevEarnings7 === 0
+      ? (sumEarnings7 > 0 ? 100 : 0)
+      : Math.round(((sumEarnings7 - prevEarnings7) / prevEarnings7) * 100);
+
+    res.status(200).json({
+      totalEarnings,
+      availableBalance,
+      totalSales,
+      byMaterial: Object.values(byMaterial).sort((a, b) => b.earnings - a.earnings),
+      transactions: myPurchases.map((p) => ({
+        _id: p._id,
+        materialTitle: p.material.title,
+        buyerName: p.buyer?.name || "Unknown",
+        amountPaid: p.amountPaid,
+        teacherEarning: p.teacherEarning,
+        transactionRef: p.transactionRef,
+        createdAt: p.createdAt,
+      })),
+      last7DaysEarnings,
+      last7DaysSales,
+      earningsChangePercent,
+    });
+
+  } catch (error) {
+    next(error);
+  }
+};
+
+module.exports = { initiatePayment, getPaymentStatus, mpesaCallback, getMyEarnings, requestWithdrawal };

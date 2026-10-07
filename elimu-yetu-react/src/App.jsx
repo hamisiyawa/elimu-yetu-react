@@ -18,6 +18,7 @@ import Settings from "./pages/dashboard/Settings";
 import AdminApprovals from "./pages/dashboard/AdminApprovals";
 import ProtectedRoute from "./components/common/ProtectedRoute";
 import ManageUsers from "./pages/dashboard/ManageUsers";
+import TeacherEarnings from "./pages/dashboard/TeacherEarnings";
 
 
 function App() {
@@ -55,6 +56,12 @@ function App() {
           <Route path="manage-materials" element={
             <ProtectedRoute allowedRoles={"teacher"}>
                <ManageMaterials />
+            </ProtectedRoute>
+          } />
+
+          <Route path="earnings" element={
+            <ProtectedRoute allowedRoles={"teacher"}>
+               <TeacherEarnings />
             </ProtectedRoute>
           } />
 

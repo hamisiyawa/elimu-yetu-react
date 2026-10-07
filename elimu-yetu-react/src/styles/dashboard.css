@@ -403,6 +403,7 @@
 
 /* STAT CARDS */
 .stat-card {
+  position: relative;
   background: var(--surface-tint-amber-soft);
   border: 1px solid var(--border-soft-amber);
   border-radius: 20px;
@@ -412,6 +413,35 @@
   gap: 20px;
   transition: 0.3s ease;
   height: 100%;
+}
+
+.stat-card-withdraw-btn {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  background: var(--amber-primary);
+  color: #1B1B1B;
+  border: none;
+  border-radius: 20px;
+  padding: 4px 12px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.stat-card-withdraw-btn:hover {
+  background: var(--amber-primary-darker);
+}
+
+@media (max-width: 400px) {
+  .stat-card-withdraw-btn {
+    position: static;
+    display: block;
+    margin: 10px auto 0;
+    width: fit-content;
+  }
 }
 
 .stat-card:hover {
@@ -1084,6 +1114,345 @@
     height: 34px;
     font-size: 0.85rem;
   }
+}
+
+/* =========================
+   DASHBOARD EARNINGS PAGE
+========================= */
+/* ── Earnings page header ─────────────────────────────────────── */
+.earnings-page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.earnings-header-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* ── Earnings stat cards ──────────────────────────────────────── */
+.earnings-stat-card {
+  background: var(--surface-card);
+  border: 1px solid var(--border-soft);
+  border-radius: 16px;
+  padding: 18px;
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 14px;
+  min-height: 120px;
+}
+
+.earnings-stat-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: 1.1rem;
+  flex-shrink: 0;
+}
+
+.earnings-stat-body {
+  flex: 1;
+  min-width: 100px;
+}
+
+.earnings-stat-label {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  margin-bottom: 2px;
+}
+
+.earnings-stat-value {
+  font-size: 1.4rem;
+  font-weight: 700;
+  color: var(--text-strong);
+  margin-bottom: 0;
+}
+
+.earnings-stat-chart {
+  margin-left: auto;
+}
+
+.earnings-stat-trend {
+  width: 100%;
+  font-size: 0.8rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.earnings-stat-trend.up      { color: var(--success); }
+.earnings-stat-trend.down    { color: var(--danger); }
+.earnings-stat-trend.neutral { color: var(--text-faint); font-weight: 400; }
+
+/* ── Tabs ──────────────────────────────────────────────────────── */
+.earnings-tabs {
+  display: flex;
+  gap: 6px;
+  border-bottom: 1px solid var(--border-soft);
+  margin: 8px 0 20px;
+}
+
+.earnings-tab {
+  background: none;
+  border: none;
+  padding: 10px 16px;
+  font-weight: 600;
+  color: var(--text-muted);
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.earnings-tab.active {
+  color: var(--amber-primary);
+  border-bottom-color: var(--amber-primary);
+}
+
+/* ── Search toolbar ───────────────────────────────────────────── */
+.earnings-toolbar {
+  margin-bottom: 16px;
+}
+
+.earnings-search {
+  position: relative;
+  max-width: 360px;
+}
+
+.earnings-search i {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-faint);
+}
+
+.earnings-search input {
+  width: 100%;
+  padding: 10px 14px 10px 38px;
+  border-radius: 10px;
+  border: 1px solid var(--border-soft);
+  background: var(--surface-subtle);
+  color: var(--text-body);
+}
+
+.earnings-search input:focus {
+  outline: none;
+  border-color: var(--amber-primary);
+}
+
+/* ── Empty state (Withdraw History tab) ───────────────────────── */
+.earnings-empty-state {
+  text-align: center;
+  padding: 48px 20px;
+  color: var(--text-muted);
+}
+
+.earnings-empty-state i {
+  font-size: 2rem;
+  color: var(--text-faint);
+  margin-bottom: 10px;
+  display: block;
+}
+
+@media (max-width: 500px) {
+  .earnings-page-header {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .earnings-header-actions {
+    justify-content: stretch;
+  }
+  .earnings-header-actions .btn {
+    flex: 1;
+  }
+}
+
+/* ── Withdraw modal ──────────────────────────────────────────── */
+.withdraw-modal {
+  background: var(--surface-card);
+  border-radius: 20px;
+  width: 100%;
+  max-width: 460px;
+  overflow: hidden;
+  box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+}
+
+.withdraw-modal-header {
+  background: linear-gradient(135deg, #2563eb, #7c3aed);
+  color: #fff;
+  padding: 24px;
+  position: relative;
+}
+
+.withdraw-modal-header p {
+  color: rgba(255,255,255,0.85);
+  font-size: 0.875rem;
+}
+
+.withdraw-modal-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: rgba(255,255,255,0.2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.2rem;
+  margin-bottom: 12px;
+}
+
+.withdraw-modal-close {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  background: transparent;
+  border: none;
+  color: #fff;
+  font-size: 1.1rem;
+  cursor: pointer;
+}
+
+.withdraw-modal-body {
+  padding: 24px;
+}
+
+.withdraw-balance-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  background: var(--surface-subtle);
+  border-radius: 14px;
+  padding: 16px;
+  margin-bottom: 20px;
+}
+
+.withdraw-balance-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+}
+
+.withdraw-balance-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: rgba(37,99,235,0.15);
+  color: #2563eb;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.withdraw-info-icon {
+  color: var(--text-faint);
+  font-size: 1.1rem;
+}
+
+.withdraw-balance-divider {
+  width: 1px;
+  align-self: stretch;
+  background: var(--border-soft);
+}
+
+.withdraw-balance-label {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  margin-bottom: 2px;
+}
+
+.withdraw-balance-value {
+  font-weight: 700;
+  color: var(--text-strong);
+  margin-bottom: 0;
+}
+
+.withdraw-field-label {
+  display: block;
+  font-weight: 600;
+  color: var(--text-heading);
+  margin-bottom: 6px;
+  margin-top: 14px;
+}
+
+.withdraw-amount-input {
+  display: flex;
+  align-items: stretch;
+  border: 1px solid var(--border-default);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.withdraw-amount-input span {
+  background: var(--surface-subtle);
+  padding: 10px 14px;
+  font-weight: 600;
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+}
+
+.withdraw-amount-input input {
+  flex: 1;
+  border: none;
+  padding: 10px 14px;
+  background: var(--surface-card);
+  color: var(--text-body);
+}
+
+.withdraw-amount-input input:focus {
+  outline: none;
+}
+
+.withdraw-method-select {
+  width: 100%;
+}
+
+.withdraw-info-banner {
+  background: rgba(37,99,235,0.08);
+  color: var(--text-secondary);
+  border-radius: 10px;
+  padding: 12px 14px;
+  font-size: 0.8rem;
+  margin: 18px 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.withdraw-info-banner i {
+  color: #2563eb;
+}
+
+.withdraw-submit-btn {
+  width: 100%;
+  background: linear-gradient(135deg, #2563eb, #7c3aed);
+  color: #fff;
+  border: none;
+  border-radius: 10px;
+  padding: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.2s ease;
+}
+
+.withdraw-submit-btn:hover {
+  opacity: 0.9;
+}
+
+.withdraw-submit-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 /* =========================
