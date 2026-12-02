@@ -34,6 +34,25 @@ const withdrawalRequestSchema = new mongoose.Schema(
       enum: ["pending", "completed", "rejected"],
       default: "pending",
     },
+
+        payoutRef: {
+      type: String,
+      default: null,
+      trim: true,
+    },
+    rejectionReason: {
+      type: String,
+      default: null,
+    },
+    processedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+    },
+    processedAt: {
+      type: Date,
+      default: null,
+    }
   },
   { timestamps: true }
 );

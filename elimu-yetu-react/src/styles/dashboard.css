@@ -1280,83 +1280,114 @@
 /* ── Withdraw modal ──────────────────────────────────────────── */
 .withdraw-modal {
   background: var(--surface-card);
-  border-radius: 20px;
+  border-radius: 18px;
   width: 100%;
-  max-width: 460px;
+  max-width: 420px;
+  display: flex;
+  flex-direction: column;
+  /* Overlay has 20px padding on each side. Never exceed the screen. */
+  max-height: calc(100vh - 40px);
+  max-height: calc(100dvh - 40px);
   overflow: hidden;
-  box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
 }
 
 .withdraw-modal-header {
+  flex-shrink: 0;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 46px 16px 18px;
   background: linear-gradient(135deg, #2563eb, #7c3aed);
   color: #fff;
-  padding: 24px;
-  position: relative;
+}
+
+.withdraw-modal-header h5 {
+  font-size: 1.05rem;
+  font-weight: 700;
 }
 
 .withdraw-modal-header p {
-  color: rgba(255,255,255,0.85);
-  font-size: 0.875rem;
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 0.78rem;
+  line-height: 1.3;
 }
 
 .withdraw-modal-icon {
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-  background: rgba(255,255,255,0.2);
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.2);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 1.2rem;
-  margin-bottom: 12px;
+  font-size: 1.05rem;
 }
 
 .withdraw-modal-close {
   position: absolute;
-  top: 18px;
-  right: 18px;
+  top: 12px;
+  right: 14px;
   background: transparent;
   border: none;
   color: #fff;
-  font-size: 1.1rem;
+  font-size: 0.95rem;
   cursor: pointer;
 }
 
+/* Only the body scrolls, so the header and close button stay in view */
 .withdraw-modal-body {
-  padding: 24px;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px 18px 18px;
+  scrollbar-width: thin;
+}
+
+.withdraw-modal .form-control,
+.withdraw-modal .form-select {
+  padding: 8px 12px;
+  font-size: 0.9rem;
+}
+
+.withdraw-modal small {
+  font-size: 0.72rem;
 }
 
 .withdraw-balance-row {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 10px;
   background: var(--surface-subtle);
-  border-radius: 14px;
-  padding: 16px;
-  margin-bottom: 20px;
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin-bottom: 14px;
 }
 
 .withdraw-balance-item {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   flex: 1;
 }
 
 .withdraw-balance-icon {
-  width: 38px;
-  height: 38px;
-  border-radius: 10px;
-  background: rgba(37,99,235,0.15);
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: rgba(37, 99, 235, 0.15);
   color: #2563eb;
   display: flex;
   align-items: center;
   justify-content: center;
+  font-size: 0.9rem;
 }
 
 .withdraw-info-icon {
   color: var(--text-faint);
-  font-size: 1.1rem;
+  font-size: 1rem;
 }
 
 .withdraw-balance-divider {
@@ -1366,12 +1397,13 @@
 }
 
 .withdraw-balance-label {
-  font-size: 0.75rem;
+  font-size: 0.7rem;
   color: var(--text-muted);
-  margin-bottom: 2px;
+  margin-bottom: 0;
 }
 
 .withdraw-balance-value {
+  font-size: 0.95rem;
   font-weight: 700;
   color: var(--text-strong);
   margin-bottom: 0;
@@ -1379,23 +1411,24 @@
 
 .withdraw-field-label {
   display: block;
+  font-size: 0.82rem;
   font-weight: 600;
   color: var(--text-heading);
-  margin-bottom: 6px;
-  margin-top: 14px;
+  margin: 10px 0 4px;
 }
 
 .withdraw-amount-input {
   display: flex;
   align-items: stretch;
   border: 1px solid var(--border-default);
-  border-radius: 10px;
+  border-radius: 8px;
   overflow: hidden;
 }
 
 .withdraw-amount-input span {
   background: var(--surface-subtle);
-  padding: 10px 14px;
+  padding: 8px 12px;
+  font-size: 0.85rem;
   font-weight: 600;
   color: var(--text-muted);
   display: flex;
@@ -1404,8 +1437,10 @@
 
 .withdraw-amount-input input {
   flex: 1;
+  min-width: 0;
   border: none;
-  padding: 10px 14px;
+  padding: 8px 12px;
+  font-size: 0.9rem;
   background: var(--surface-card);
   color: var(--text-body);
 }
@@ -1419,12 +1454,12 @@
 }
 
 .withdraw-info-banner {
-  background: rgba(37,99,235,0.08);
+  background: rgba(37, 99, 235, 0.08);
   color: var(--text-secondary);
-  border-radius: 10px;
-  padding: 12px 14px;
-  font-size: 0.8rem;
-  margin: 18px 0;
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-size: 0.74rem;
+  margin: 12px 0;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -1434,13 +1469,54 @@
   color: #2563eb;
 }
 
+.withdraw-warning {
+  background: rgba(var(--amber-primary-rgb), 0.12);
+  color: var(--text-secondary);
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-size: 0.74rem;
+  margin-top: 8px;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.withdraw-warning i {
+  color: var(--amber-primary-dark-adaptive);
+  margin-top: 2px;
+}
+
+.withdraw-confirm-box {
+  background: var(--surface-subtle);
+  border-radius: 12px;
+  padding: 16px;
+  text-align: center;
+  margin-bottom: 12px;
+}
+
+.withdraw-confirm-amount {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--text-strong);
+  margin-bottom: 8px;
+}
+
+.withdraw-confirm-phone {
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: var(--text-strong);
+  margin-bottom: 0;
+}
+
 .withdraw-submit-btn {
   width: 100%;
   background: linear-gradient(135deg, #2563eb, #7c3aed);
   color: #fff;
   border: none;
-  border-radius: 10px;
-  padding: 12px;
+  border-radius: 8px;
+  padding: 10px;
+  font-size: 0.9rem;
   font-weight: 600;
   cursor: pointer;
   transition: opacity 0.2s ease;
@@ -1453,6 +1529,28 @@
 .withdraw-submit-btn:disabled {
   opacity: 0.6;
   cursor: not-allowed;
+}
+
+/* Small phones: slightly tighter again */
+@media (max-width: 576px) {
+  .withdraw-modal {
+    max-height: calc(100vh - 20px);
+    max-height: calc(100dvh - 20px);
+  }
+  .withdraw-modal-header {
+    padding: 14px 44px 14px 14px;
+  }
+  .withdraw-modal-body {
+    padding: 14px;
+  }
+}
+
+/* Short screens (small laptops, phones in landscape): drop the
+   header subtitle to save vertical space */
+@media (max-height: 700px) {
+  .withdraw-modal-header p {
+    display: none;
+  }
 }
 
 /* =========================

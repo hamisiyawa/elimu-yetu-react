@@ -71,6 +71,12 @@ const userSchema = new mongoose.Schema(
       default: null,
     },
 
+    payoutPhone: {
+      type: String,
+      default: null,
+      trim: true,
+    },
+
     otp: {
       type: String,
       default: null,

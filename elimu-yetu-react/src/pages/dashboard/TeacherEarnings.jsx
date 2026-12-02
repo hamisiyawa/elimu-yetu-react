@@ -1,9 +1,21 @@
 import { useState, useEffect, useMemo } from "react";
 import { toast } from "react-toastify";
 import { useAuth } from "../../context/AuthContext";
-import { fetchMyEarnings } from "../../services/earningsService";
+import { fetchMyEarnings, fetchMyWithdrawals } from "../../services/earningsService";
 import Sparkline from "../../components/dashboard/Sparkline";
 import WithdrawModal from "../../components/dashboard/WithdrawModal";
+
+const STATUS_BADGE = {
+  pending:   { className: "bg-warning text-dark", label: "Pending" },
+  completed: { className: "bg-success",           label: "Paid" },
+  rejected:  { className: "bg-danger",            label: "Rejected" },
+};
+
+const withdrawalDetail = (w) => {
+  if (w.status === "completed") return w.payoutRef ? `Ref: ${w.payoutRef}` : "Paid";
+  if (w.status === "rejected")  return w.rejectionReason || "Rejected";
+  return "Awaiting processing";
+};
 
 function TeacherEarnings() {
   const { token } = useAuth();
@@ -17,6 +29,8 @@ function TeacherEarnings() {
   const [activeTab, setActiveTab] = useState("earning"); // earning | withdraw
   const [search, setSearch] = useState("");
   const [showWithdrawModal, setShowWithdrawModal] = useState(false);
+  const [withdrawals, setWithdrawals] = useState([]);
+  const [withdrawalsLoading, setWithdrawalsLoading] = useState(false);
 
   useEffect(() => {
     if (!token) return;
@@ -66,6 +80,24 @@ function TeacherEarnings() {
   const handleWithdraw = () => {
     setShowWithdrawModal(true);
   };
+
+  const loadWithdrawals = async () => {
+    setWithdrawalsLoading(true);
+    try {
+      const data = await fetchMyWithdrawals(token);
+      setWithdrawals(data.withdrawals);
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setWithdrawalsLoading(false);
+    }
+  };
+
+  // Refresh every time the Withdraw History tab is opened
+  useEffect(() => {
+    if (activeTab === "withdraw" && token) loadWithdrawals();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab, token]);
 
   if (isLoading) {
     return (
@@ -240,21 +272,83 @@ function TeacherEarnings() {
             </>
           )}
         </>
-      ) : (
+      ) : withdrawalsLoading ? (
+        <div className="text-center py-4">
+          <div className="spinner-border text-warning" role="status"></div>
+        </div>
+      ) : withdrawals.length === 0 ? (
         <div className="earnings-empty-state">
           <i className="bi bi-arrow-down-circle"></i>
-          <p className="fw-semibold mb-1">No withdrawal history yet</p>
-          <p className="text-muted">Withdrawals aren't live yet — this will fill in once payouts launch.</p>
+          <p className="fw-semibold mb-1">No withdrawals yet</p>
+          <p className="text-muted">When you request a payout, it will show up here with its status.</p>
         </div>
+      ) : (
+        <>
+          <div className="table-responsive dashboard-table d-none d-md-block">
+            <table className="table align-middle">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Method</th>
+                  <th>Status</th>
+                  <th>Details</th>
+                  <th className="text-end">Amount</th>
+                </tr>
+              </thead>
+              <tbody>
+                {withdrawals.map((w) => {
+                  const badge = STATUS_BADGE[w.status];
+                  return (
+                    <tr key={w._id}>
+                      <td>{new Date(w.createdAt).toLocaleDateString()}</td>
+                      <td>{w.method === "mpesa" ? `M-Pesa · ${w.payoutPhone}` : "Other"}</td>
+                      <td><span className={`badge ${badge.className}`}>{badge.label}</span></td>
+                      <td className="text-muted">{withdrawalDetail(w)}</td>
+                      <td className="text-end fw-semibold">KES {w.amount.toLocaleString()}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="d-md-none mobile-users-list">
+            {withdrawals.map((w) => {
+              const badge = STATUS_BADGE[w.status];
+              return (
+                <div key={w._id} className="mobile-user-card">
+                  <div className="mobile-user-card-top">
+                    <div>
+                      <p className="mobile-card-subject mb-1">KES {w.amount.toLocaleString()}</p>
+                      <p className="mobile-card-level mb-0">
+                        {w.method === "mpesa" ? `M-Pesa · ${w.payoutPhone}` : "Other"}
+                      </p>
+                    </div>
+                    <span className={`badge ${badge.className}`}>{badge.label}</span>
+                  </div>
+                  <div className="mobile-user-card-bottom">
+                    <span className="text-muted" style={{ fontSize: "0.8rem" }}>
+                      {withdrawalDetail(w)}
+                    </span>
+                    <span className="text-muted" style={{ fontSize: "0.75rem" }}>
+                      {new Date(w.createdAt).toLocaleDateString()}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </>
       )}
 
       <WithdrawModal
         show={showWithdrawModal}
         availableBalance={earnings.availableBalance}
+        defaultPayoutPhone={earnings.payoutPhone}
         onClose={() => setShowWithdrawModal(false)}
         onSuccess={() => {
-          // Refresh so the balance reflects the new pending request
           fetchMyEarnings(token).then(setEarnings).catch(() => {});
+          if (activeTab === "withdraw") loadWithdrawals();
         }}
       />
 

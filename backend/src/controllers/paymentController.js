@@ -1,5 +1,6 @@
 const Material = require("../models/Material");
 const Purchase = require("../models/Purchase");
+const notify = require("../utils/notify");
 const { splitAmount } = require("../config/paymentConfig");
 const WithdrawalRequest = require("../models/WithdrawalRequest");
 const {
@@ -8,6 +9,7 @@ const {
   generatePassword,
   formatPhoneForMpesa,
 } = require("../config/daraja");
+const User = require("../models/User");
 
 // ─────────────────────────────────────────────────────────────
 // @route   POST /api/payments/initiate
@@ -187,7 +189,7 @@ const getPaymentStatus = async (req, res, next) => {
 // ─────────────────────────────────────────────────────────────
 const requestWithdrawal = async (req, res, next) => {
   try {
-    const { amount, method } = req.body;
+    const { amount, method, payoutPhone } = req.body;
 
     if (!amount || amount < 50) {
       res.status(400);
@@ -197,6 +199,11 @@ const requestWithdrawal = async (req, res, next) => {
     if (!["mpesa", "other"].includes(method)) {
       res.status(400);
       throw new Error("Please select a valid withdrawal method");
+    }
+
+    if (method === "mpesa" && !/^(07|01)\d{8}$/.test(payoutPhone || "")) {
+      res.status(400);
+      throw new Error("Enter a valid M-Pesa phone number");
     }
 
     // Recompute available balance server-side — never trust a
@@ -222,12 +229,156 @@ const requestWithdrawal = async (req, res, next) => {
       teacher: req.user._id,
       amount,
       method,
-      payoutPhone: method === "mpesa" ? req.user.phone : null,
+      payoutPhone: method === "mpesa" ? payoutPhone : null,
     });
+
+        
+    // Remember this number so the modal pre-fills it next time
+    if (method === "mpesa") {
+      await User.findByIdAndUpdate(req.user._id, { payoutPhone });
+    }
+
+    // Let every admin know a payout is waiting
+    const admins = await User.find({ role: "admin" }).select("_id");
+    await Promise.all(admins.map((admin) =>
+      notify({
+        recipient: admin._id,
+        type:      "info",
+        message:   `${req.user.name} requested a withdrawal of KES ${Number(amount).toLocaleString()}`,
+      })
+    ));
 
     res.status(201).json({
       message: "Withdrawal request submitted — funds will be sent within 24 hours",
       request,
+    });
+
+  } catch (error) {
+    next(error);
+  }
+};
+
+// ─────────────────────────────────────────────────────────────
+// @route   GET /api/payments/my-withdrawals
+// @desc    The logged-in teacher's own withdrawal requests
+// @access  Private
+// ─────────────────────────────────────────────────────────────
+const getMyWithdrawals = async (req, res, next) => {
+  try {
+    const withdrawals = await WithdrawalRequest.find({ teacher: req.user._id })
+      .sort({ createdAt: -1 })
+      .limit(50);
+
+    res.status(200).json({ withdrawals });
+
+  } catch (error) {
+    next(error);
+  }
+};
+
+// ─────────────────────────────────────────────────────────────
+// @route   GET /api/payments/withdrawals
+// @desc    All withdrawal requests, filterable by status
+// @access  Private — admin only
+// ─────────────────────────────────────────────────────────────
+const getAllWithdrawals = async (req, res, next) => {
+  try {
+    const page  = parseInt(req.query.page)  || 1;
+    const limit = parseInt(req.query.limit) || 15;
+    const { status } = req.query;
+
+    const filter = {};
+    if (["pending", "completed", "rejected"].includes(status)) {
+      filter.status = status;
+    }
+
+    const [total, pendingCount, withdrawals] = await Promise.all([
+      WithdrawalRequest.countDocuments(filter),
+      WithdrawalRequest.countDocuments({ status: "pending" }),
+      WithdrawalRequest.find(filter)
+        .populate("teacher", "name phone")
+        // pending: oldest first so they're paid in order
+        .sort(status === "pending" ? { createdAt: 1 } : { createdAt: -1 })
+        .skip((page - 1) * limit)
+        .limit(limit),
+    ]);
+
+    res.status(200).json({
+      withdrawals,
+      pendingCount,
+      page,
+      totalPages: Math.ceil(total / limit),
+      total,
+    });
+
+  } catch (error) {
+    next(error);
+  }
+};
+
+// ─────────────────────────────────────────────────────────────
+// @route   PATCH /api/payments/withdrawals/:id
+// @desc    Mark a withdrawal as paid (with the M-Pesa reference)
+//          or reject it (with a reason). Rejecting releases the
+//          amount back into the teacher's available balance.
+// @access  Private — admin only
+// ─────────────────────────────────────────────────────────────
+const processWithdrawal = async (req, res, next) => {
+  try {
+    const { status, payoutRef, reason } = req.body;
+
+    if (!["completed", "rejected"].includes(status)) {
+      res.status(400);
+      throw new Error("Status must be 'completed' or 'rejected'");
+    }
+
+    if (status === "completed" && !payoutRef?.trim()) {
+      res.status(400);
+      throw new Error("Enter the M-Pesa reference for this payout");
+    }
+
+    if (status === "rejected" && !reason?.trim()) {
+      res.status(400);
+      throw new Error("Please give a reason for rejecting this request");
+    }
+
+    // Check-and-update in ONE atomic step, so two admins (or a
+    // double-click) can never process the same request twice
+    const withdrawal = await WithdrawalRequest.findOneAndUpdate(
+      { _id: req.params.id, status: "pending" },
+      {
+        status,
+        payoutRef:       status === "completed" ? payoutRef.trim() : null,
+        rejectionReason: status === "rejected"  ? reason.trim()    : null,
+        processedBy:     req.user._id,
+        processedAt:     new Date(),
+      },
+      { new: true }
+    );
+
+    if (!withdrawal) {
+      const exists = await WithdrawalRequest.exists({ _id: req.params.id });
+      res.status(exists ? 409 : 404);
+      throw new Error(
+        exists ? "This request has already been processed" : "Withdrawal request not found"
+      );
+    }
+
+    const amountText = `KES ${withdrawal.amount.toLocaleString()}`;
+
+    await notify({
+      recipient: withdrawal.teacher,
+      type:      status === "completed" ? "success" : "danger",
+      message:   status === "completed"
+        ? `Your withdrawal of ${amountText} has been paid${
+            withdrawal.method === "mpesa" ? ` to M-Pesa ${withdrawal.payoutPhone}` : ""
+          } (ref ${withdrawal.payoutRef})`
+        : `Your withdrawal of ${amountText} was rejected: ${withdrawal.rejectionReason}. The amount is back in your available balance.`,
+    });
+
+    res.status(200).json({
+      message: status === "completed" ? "Marked as paid" : "Request rejected",
+      withdrawal,
     });
 
   } catch (error) {
@@ -256,7 +407,7 @@ const getMyEarnings = async (req, res, next) => {
     const myPurchases = completedPurchases.filter((p) => p.material);
 
     const totalEarnings = myPurchases.reduce((sum, p) => sum + p.teacherEarning, 0);
-        // Available balance = lifetime earnings minus anything already
+    // Available balance = lifetime earnings minus anything already
     // requested (pending or completed) — prevents withdrawing the
     // same money twice while a request is still being processed
     const priorWithdrawals = await WithdrawalRequest.find({
@@ -306,6 +457,7 @@ const getMyEarnings = async (req, res, next) => {
     res.status(200).json({
       totalEarnings,
       availableBalance,
+      payoutPhone: req.user.payoutPhone || req.user.phone || "",
       totalSales,
       byMaterial: Object.values(byMaterial).sort((a, b) => b.earnings - a.earnings),
       transactions: myPurchases.map((p) => ({
@@ -327,4 +479,13 @@ const getMyEarnings = async (req, res, next) => {
   }
 };
 
-module.exports = { initiatePayment, getPaymentStatus, mpesaCallback, getMyEarnings, requestWithdrawal };
+module.exports = { 
+  initiatePayment, 
+  getPaymentStatus, 
+  mpesaCallback, 
+  getMyEarnings, 
+  requestWithdrawal,
+  getMyWithdrawals,
+  getAllWithdrawals,
+  processWithdrawal, 
+};

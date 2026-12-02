@@ -125,6 +125,19 @@ const Sidebar = forwardRef(function Sidebar({ collapsed, isMobile, onClose }, re
           </li>
         )}
 
+        {user?.role === "admin" && (
+          <li>
+            <NavLink
+              to="/dashboard/withdrawals"
+              className="sidebar-link"
+              onClick={isMobile ? onClose : undefined}
+            >
+              <i className="bi bi-wallet2"></i>
+              {(isMobile || !collapsed) && <span> Withdrawals</span>}
+            </NavLink>
+          </li>
+        )}
+
         <li>
           <NavLink
             to="/dashboard/settings"

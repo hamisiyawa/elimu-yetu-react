@@ -3,7 +3,7 @@ import { toast } from "react-toastify";
 import { useAuth } from "../../context/AuthContext";
 import { deleteMaterial } from "../../services/materialsService";
 import UploadMaterialModal from "./UploadMaterialModal";
-import defaultImage from "../../assets/images/targeter.jpg";
+import defaultImage from "../../assets/images/fallback_image.png";
 
 // ── Status badge helper ───────────────────────────────────────
 function StatusBadge({ status }) {

@@ -1,4 +1,4 @@
-import defaultImage from "../../assets/images/targeter.jpg";
+import defaultImage from "../../assets/images/fallback_image.png";
 
 function PendingMaterialCard({ material, onApprove, onReject, isProcessing }) {
 

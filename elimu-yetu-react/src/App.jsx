@@ -19,6 +19,7 @@ import AdminApprovals from "./pages/dashboard/AdminApprovals";
 import ProtectedRoute from "./components/common/ProtectedRoute";
 import ManageUsers from "./pages/dashboard/ManageUsers";
 import TeacherEarnings from "./pages/dashboard/TeacherEarnings";
+import AdminWithdrawals from "./pages/dashboard/AdminWithdrawals";
 
 
 function App() {
@@ -74,6 +75,12 @@ function App() {
           <Route path="manage-users" element={
             <ProtectedRoute allowedRoles={"admin"}>
                <ManageUsers />
+            </ProtectedRoute>
+          } />
+
+          <Route path="withdrawals" element={
+            <ProtectedRoute allowedRoles={"admin"}>
+               <AdminWithdrawals />
             </ProtectedRoute>
           } />
 
