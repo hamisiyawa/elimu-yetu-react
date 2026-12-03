@@ -11,6 +11,7 @@ const materialsRoutes = require("./routes/materialsRoutes");
 const errorHandler = require("./middleware/errorHandler");
 const notificationRoutes = require("./routes/notificationRoutes");
 const paymentRoutes = require("./routes/paymentRoutes");
+const helmet = require("helmet");
 // Connect to MongoDB
 connectDB();
 
@@ -19,6 +20,12 @@ const app = express();
 // address for every user, so IP-based rate limits treat everyone
 // as a single client.
 app.set("trust proxy", 1);
+
+// Security headers. Cross-origin resource policy is relaxed because
+// your frontend (Netlify) and API (Render) are on different domains.
+app.use(helmet({
+  crossOriginResourcePolicy: { policy: "cross-origin" },
+}));
 
 // ── Global middleware ──────────────────────────────────────────
 app.use(cors({

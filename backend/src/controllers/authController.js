@@ -6,6 +6,7 @@ const sendSms = require("../utils/sendSms");
 const path = require("path");
 const fs   = require("fs");
 const cloudinary = require("../config/cloudinary");
+const escapeRegex = require("../utils/escapeRegex");
 
 // @route   POST /api/auth/register
 // @access  Public
@@ -687,7 +688,7 @@ const getAllUsers = async (req, res, next) => {
     if (search) {
       // Escape regex special characters so a crafted search string
       // can't break the query or cause pathological backtracking
-      const safeSearch = search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const safeSearch = escapeRegex(search);
       filter.$or = [
         { name:     { $regex: safeSearch, $options: "i" } },
         { phone:    { $regex: safeSearch, $options: "i" } },

@@ -348,6 +348,103 @@ body{
     text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
 }
 
+/* ── Hero slider ─────────────────────────────────────────────── */
+.hero-slider {
+  position: relative;
+  overflow: hidden;
+  min-height: 420px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3rem 0;
+  margin: 0.5rem 0;
+  background-color: var(--navy-900); /* visible until the first image loads */
+}
+
+.hero-slides {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+
+.hero-slide {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  opacity: 0;
+  transform: scale(1);
+  transition: opacity 1.2s ease-in-out, transform 7s ease-out;
+}
+
+/* The slow zoom on the visible image is what makes it feel alive */
+.hero-slide.active {
+  opacity: 1;
+  transform: scale(1.06);
+}
+
+/* Dark gradient so the white text stays readable on any image */
+.hero-slider::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(rgba(0, 0, 0, 0.45), rgba(0, 0, 0, 0.55));
+}
+
+.hero-content {
+  position: relative;
+  z-index: 2;
+}
+
+.hero-dots {
+  position: absolute;
+  bottom: 14px;
+  left: 0;
+  right: 0;
+  z-index: 3;
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+
+.hero-dot {
+  position: relative;
+  width: 10px;
+  height: 10px;
+  padding: 0;
+  border: none;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.55);
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+/* Invisible larger tap area so the small dots are easy to hit on a phone */
+.hero-dot::after {
+  content: "";
+  position: absolute;
+  inset: -10px;
+}
+
+.hero-dot.active {
+  width: 26px;
+  background: var(--amber-primary);
+}
+
+@media (max-width: 576px) {
+  .hero-slider {
+    min-height: 380px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-slide {
+    transition: opacity 0.2s linear;
+    transform: none !important;
+  }
+}
+
 /* materials section */
 .materials-wrapper {
     display: flex;

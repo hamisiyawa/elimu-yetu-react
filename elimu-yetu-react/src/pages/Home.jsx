@@ -5,6 +5,10 @@ import MaterialCard from "../components/MaterialCard";
 import Footer from "../components/Footer";
 import { useAuth } from "../context/AuthContext";
 import kidsBg from "../assets/images/kids.jpg";
+import HeroSlider from "../components/HeroSlider";
+import hero1 from "../assets/images/hero img1.png";
+import hero2 from "../assets/images/hero img2.png";
+import hero3 from "../assets/images/hero img3.png";
 import {fetchNewMaterials,fetchMostDownloaded} from "../services/materialsService";
 import PageLoader from "../components/PageLoader";
 
@@ -115,6 +119,7 @@ function MaterialsSection({ title, items, sectionRef, isLoading, emptyMessage })
 }
 
 // ── Main Home component ───────────────────────────────────────
+const heroImages = [kidsBg,hero1, hero2, hero3];
 function Home() {
   const { user } = useAuth();
 
@@ -173,26 +178,17 @@ function Home() {
       <Navbar />
 
       {/* Hero */}
-      <div
-        className="container-fluid bg-light text-center py-5 my-2"
-        style={{
-          backgroundImage: `url(${kidsBg})`,
-          backgroundSize: "cover",
-          minHeight: "400px",
-        }}
-      >
-        <div className="container">
-          <h1 className="display-5 my-4">ELIMU YETU KIDS CENTER</h1>
-          <h6 className="lead">New Approach to Students Learning</h6>
-          <p>"Making Learning Simple, Fun, and Effective for Everyone!"</p>
-          <p className="mb-4">
-            Get Revision materials and exam papers of all School levels by just a click of a button
-          </p>
-          <Link to="/materials" className="btn btn-warning btn-lg fs-6">
-            Get Materials
-          </Link>
-        </div>
-      </div>
+      <HeroSlider images={heroImages}>
+        <h1 className="display-5 my-4">ELIMU YETU KIDS CENTER</h1>
+        <h6 className="lead">New Approach to Kids Learning</h6>
+        <p>"Making Learning Simple, Fun, and Effective for Everyone!"</p>
+        <p className="mb-4">
+          Get Revision materials and exam papers of all Primary classes by just a click of a button
+        </p>
+        <Link to="/materials" className="btn btn-warning btn-lg fs-6">
+          Get Materials
+        </Link>
+      </HeroSlider>
 
       {/* Sections */}
       <div className="container-fluid new-materials mb-2">

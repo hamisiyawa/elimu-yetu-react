@@ -6,6 +6,7 @@ const notify = require("../utils/notify");
 const User   = require("../models/User");
 const cloudinary = require("../config/cloudinary");
 const Purchase = require("../models/Purchase");
+const escapeRegex = require("../utils/escapeRegex");
 
 // ─────────────────────────────────────────────────────────────
 // @route   GET /api/materials
@@ -30,7 +31,7 @@ const getMaterials = async (req, res, next) => {
     if (term)    filter.term    = term;
     if (year)    filter.year    = year;
     if (type)    filter.type    = type;
-    if (search)  filter.title   = { $regex: search, $options: "i" };
+    if (search)  filter.title   = { $regex: escapeRegex(search), $options: "i" };
 
     // ── Sort-specific filters ─────────────────────────────────
     if (sort === "downloads") {
