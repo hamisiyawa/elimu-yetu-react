@@ -11,12 +11,16 @@ const { initiatePayment,
     processWithdrawal   
 } = require("../controllers/paymentController");
 
-router.post("/initiate",               protect, initiatePayment);
+const {
+  paymentInitiateLimiter, stkPhoneLimiter, withdrawLimiter,
+} = require("../middleware/rateLimiter");
+
+router.post("/initiate",               protect, paymentInitiateLimiter, stkPhoneLimiter, initiatePayment);
 router.get ("/:purchaseId/status",     protect, getPaymentStatus);
 router.get("/my-earnings",             protect, getMyEarnings);
 router.post("/mpesa-callback",         mpesaCallback);
 
-router.post("/withdraw",              protect, requestWithdrawal);
+router.post("/withdraw",              protect, withdrawLimiter, requestWithdrawal);
 router.get("/my-withdrawals",         protect, getMyWithdrawals);
 router.get("/withdrawals",        protect, authorise("admin"), getAllWithdrawals);
 router.patch("/withdrawals/:id",        protect, authorise("admin"), processWithdrawal);

@@ -122,38 +122,66 @@ const initiatePayment = async (req, res, next) => {
 //          logged-in user, so it can't require a JWT
 // ─────────────────────────────────────────────────────────────
 const mpesaCallback = async (req, res) => {
-  try {
-    const callback = req.body?.Body?.stkCallback;
+  // Safaricom retries aggressively, so always acknowledge with 200
+  const ack = () => res.status(200).json({ ResultCode: 0, ResultDesc: "Accepted" });
 
-    if (!callback) {
-      return res.status(200).json({ ResultCode: 0, ResultDesc: "Accepted" });
+  try {
+    // Optional shared secret (see "Optional: callback secret" below)
+    if (
+      process.env.MPESA_CALLBACK_SECRET &&
+      req.query.token !== process.env.MPESA_CALLBACK_SECRET
+    ) {
+      console.warn("M-Pesa callback ignored: missing or wrong token");
+      return ack();
     }
+
+    const callback = req.body?.Body?.stkCallback;
+    if (!callback) return ack();
 
     const purchase = await Purchase.findOne({
       checkoutRequestId: callback.CheckoutRequestID,
     });
 
-    if (!purchase) {
-      return res.status(200).json({ ResultCode: 0, ResultDesc: "Accepted" });
-    }
+    // Unknown request, or already settled. Safaricom can deliver
+    // the same callback more than once, so only act on "pending".
+    if (!purchase || purchase.status !== "pending") return ack();
 
-    if (callback.ResultCode === 0) {
+    if (Number(callback.ResultCode) === 0) {
       const items = callback.CallbackMetadata?.Item || [];
       const receipt = items.find((i) => i.Name === "MpesaReceiptNumber")?.Value;
+      const paidAmount = Number(items.find((i) => i.Name === "Amount")?.Value);
 
-      purchase.status = "completed";
-      purchase.transactionRef = receipt || null;
-      await purchase.save();
+      // The STK push amount is fixed by our own request, so a mismatch
+      // should never happen. If it does, don't unlock the material.
+      if (paidAmount !== Math.round(purchase.amountPaid)) {
+        console.error(
+          `M-Pesa amount mismatch on purchase ${purchase._id}: expected ` +
+          `${Math.round(purchase.amountPaid)}, got ${paidAmount}, receipt ${receipt}`
+        );
+        await Purchase.updateOne(
+          { _id: purchase._id, status: "pending" },
+          { status: "failed", transactionRef: receipt || null }
+        );
+        return ack();
+      }
+
+      // The status filter makes this a one-way pending -> completed move
+      await Purchase.updateOne(
+        { _id: purchase._id, status: "pending" },
+        { status: "completed", transactionRef: receipt || null }
+      );
     } else {
-      purchase.status = "failed";
-      await purchase.save();
+      await Purchase.updateOne(
+        { _id: purchase._id, status: "pending" },
+        { status: "failed" }
+      );
     }
 
-    res.status(200).json({ ResultCode: 0, ResultDesc: "Accepted" });
+    return ack();
 
   } catch (error) {
     console.error("M-Pesa callback error:", error.message);
-    res.status(200).json({ ResultCode: 0, ResultDesc: "Accepted" });
+    return ack();
   }
 };
 
@@ -189,9 +217,12 @@ const getPaymentStatus = async (req, res, next) => {
 // ─────────────────────────────────────────────────────────────
 const requestWithdrawal = async (req, res, next) => {
   try {
-    const { amount, method, payoutPhone } = req.body;
+    const { method, payoutPhone } = req.body;
 
-    if (!amount || amount < 50) {
+    // Round to 2 decimals and reject non-numeric amounts
+    const amount = Math.round(Number(req.body.amount) * 100) / 100;
+
+    if (!Number.isFinite(amount) || amount < 50) {
       res.status(400);
       throw new Error("Minimum withdrawal amount is KES 50");
     }
@@ -206,37 +237,63 @@ const requestWithdrawal = async (req, res, next) => {
       throw new Error("Enter a valid M-Pesa phone number");
     }
 
-    // Recompute available balance server-side — never trust a
-    // client-sent balance figure for something involving real money
-    const completedPurchases = await Purchase.find({ status: "completed" })
-      .populate({ path: "material", match: { uploadedBy: req.user._id }, select: "_id" });
-    const myPurchases = completedPurchases.filter((p) => p.material);
-    const totalEarnings = myPurchases.reduce((sum, p) => sum + p.teacherEarning, 0);
+    // ── LOCK START ──────────────────────────────────────────────
+    // Only one withdrawal per teacher may run at a time. A lock older
+    // than 30s counts as expired, so a crash can never lock someone out.
+    const lock = await User.findOneAndUpdate(
+      {
+        _id: req.user._id,
+        $or: [
+          { withdrawalLock: null },
+          { withdrawalLock: { $lt: new Date(Date.now() - 30 * 1000) } },
+        ],
+      },
+      { withdrawalLock: new Date() }
+    );
 
-    const priorWithdrawals = await WithdrawalRequest.find({
-      teacher: req.user._id,
-      status: { $in: ["pending", "completed"] },
-    });
-    const totalWithdrawn = priorWithdrawals.reduce((sum, w) => sum + w.amount, 0);
-    const availableBalance = Math.max(0, totalEarnings - totalWithdrawn);
-
-    if (amount > availableBalance) {
-      res.status(400);
-      throw new Error(`You can only withdraw up to KES ${availableBalance.toLocaleString()}`);
+    if (!lock) {
+      res.status(429);
+      throw new Error("Another withdrawal is being processed. Please try again in a moment");
     }
 
-    const request = await WithdrawalRequest.create({
-      teacher: req.user._id,
-      amount,
-      method,
-      payoutPhone: method === "mpesa" ? payoutPhone : null,
-    });
+    let request; // declared outside the try so we can use it after the lock is released
 
-        
-    // Remember this number so the modal pre-fills it next time
-    if (method === "mpesa") {
-      await User.findByIdAndUpdate(req.user._id, { payoutPhone });
+    try {
+      // Recompute available balance server-side — never trust a
+      // client-sent balance figure for something involving real money
+      const completedPurchases = await Purchase.find({ status: "completed" })
+        .populate({ path: "material", match: { uploadedBy: req.user._id }, select: "_id" });
+      const myPurchases = completedPurchases.filter((p) => p.material);
+      const totalEarnings = myPurchases.reduce((sum, p) => sum + p.teacherEarning, 0);
+
+      const priorWithdrawals = await WithdrawalRequest.find({
+        teacher: req.user._id,
+        status: { $in: ["pending", "completed"] },
+      });
+      const totalWithdrawn = priorWithdrawals.reduce((sum, w) => sum + w.amount, 0);
+      const availableBalance = Math.max(0, totalEarnings - totalWithdrawn);
+
+      if (amount > availableBalance) {
+        res.status(400);
+        throw new Error(`You can only withdraw up to KES ${availableBalance.toLocaleString()}`);
+      }
+
+      request = await WithdrawalRequest.create({
+        teacher: req.user._id,
+        amount,
+        method,
+        payoutPhone: method === "mpesa" ? payoutPhone : null,
+      });
+
+      // Remember this number so the modal pre-fills it next time
+      if (method === "mpesa") {
+        await User.findByIdAndUpdate(req.user._id, { payoutPhone });
+      }
+    } finally {
+      // Always release, even if the balance check above threw
+      await User.updateOne({ _id: req.user._id }, { withdrawalLock: null });
     }
+    // ── LOCK END ────────────────────────────────────────────────
 
     // Let every admin know a payout is waiting
     const admins = await User.find({ role: "admin" }).select("_id");
@@ -244,7 +301,7 @@ const requestWithdrawal = async (req, res, next) => {
       notify({
         recipient: admin._id,
         type:      "info",
-        message:   `${req.user.name} requested a withdrawal of KES ${Number(amount).toLocaleString()}`,
+        message:   `${req.user.name} requested a withdrawal of KES ${amount.toLocaleString()}`,
       })
     ));
 
@@ -257,7 +314,6 @@ const requestWithdrawal = async (req, res, next) => {
     next(error);
   }
 };
-
 // ─────────────────────────────────────────────────────────────
 // @route   GET /api/payments/my-withdrawals
 // @desc    The logged-in teacher's own withdrawal requests

@@ -183,10 +183,10 @@ function Home() {
       >
         <div className="container">
           <h1 className="display-5 my-4">ELIMU YETU KIDS CENTER</h1>
-          <h6 className="lead">New Approach to Kids Learning</h6>
+          <h6 className="lead">New Approach to Students Learning</h6>
           <p>"Making Learning Simple, Fun, and Effective for Everyone!"</p>
           <p className="mb-4">
-            Get Revision materials and exam papers of all Primary classes by just a click of a button
+            Get Revision materials and exam papers of all School levels by just a click of a button
           </p>
           <Link to="/materials" className="btn btn-warning btn-lg fs-6">
             Get Materials

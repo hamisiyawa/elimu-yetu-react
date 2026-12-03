@@ -15,6 +15,10 @@ const paymentRoutes = require("./routes/paymentRoutes");
 connectDB();
 
 const app = express();
+// Render sits behind one proxy. Without this, req.ip is the proxy's
+// address for every user, so IP-based rate limits treat everyone
+// as a single client.
+app.set("trust proxy", 1);
 
 // ── Global middleware ──────────────────────────────────────────
 app.use(cors({

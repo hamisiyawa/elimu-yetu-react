@@ -77,6 +77,12 @@ const userSchema = new mongoose.Schema(
       trim: true,
     },
 
+    // Short-lived lock so two withdrawals can't be processed at once
+    withdrawalLock: {
+      type: Date,
+      default: null,
+    },
+
     otp: {
       type: String,
       default: null,

@@ -64,9 +64,45 @@ const loginLimiter = rateLimit({
   legacyHeaders: false,
 });
 
+// These routes run AFTER `protect`, so we can key by the logged-in user.
+const userKey = (req) => String(req.user?._id || ipKeyGenerator(req.ip));
+
+// Each STK push prompts a real person's phone
+const paymentInitiateLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000, // 10 minutes
+  max: 5,
+  keyGenerator: userKey,
+  handler: limitHandler,
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+// Also cap per phone number being prompted, so one number can't be
+// spammed with prompts from several different accounts
+const stkPhoneLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  max: 3,
+  keyGenerator: (req) => `stk-${req.body?.phone || "unknown"}`,
+  handler: limitHandler,
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+const withdrawLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000, // 1 hour
+  max: 5,
+  keyGenerator: userKey,
+  handler: limitHandler,
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
 module.exports = {
   otpRequestLimiter,
   resendOtpLimiter,
   otpVerifyLimiter,
   loginLimiter,
+  paymentInitiateLimiter,
+  stkPhoneLimiter,
+  withdrawLimiter,
 };

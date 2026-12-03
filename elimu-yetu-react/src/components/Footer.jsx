@@ -15,7 +15,7 @@ function Footer() {
                             <h5 className="about-footer">About Elimu Yetu</h5>
 
                             <p className="fs-6 fs-md-5 fs-lg-4">
-                                Welcome to LearnEasy, your one-stop destination for primary school
+                                Welcome to Elimu Yetu, your one-stop destination for primary school
                                 learning materials. Our mission is to provide students, parents,
                                 and teachers with easy access to high-quality revision papers,
                                 notes, and educational resources. We are dedicated to making
